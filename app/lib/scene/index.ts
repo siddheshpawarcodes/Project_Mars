@@ -57,11 +57,16 @@ export function createSpaceScene(canvas: HTMLCanvasElement, { reducedMotion }: S
   const parEls = [...document.querySelectorAll<HTMLElement>('[data-par]')];
 
   let W = 1, H = 1, halfH = 1, halfW = 1, narrow = false;
+  let sizedW = 0, sizedH = 0, sizedDpr = 0;
   function measure() {
     W = window.innerWidth;
     H = window.innerHeight;
     narrow = W / H < 0.95;
-    renderer.setSize(W, H, false);
+    // Resizing a canvas wipes it, which shows as a flash. So only do it when the size or sharpness really changed.
+    if (W !== sizedW || H !== sizedH || dpr !== sizedDpr) {
+      sizedW = W; sizedH = H; sizedDpr = dpr;
+      renderer.setSize(W, H, false);
+    }
     camera.aspect = W / H;
     camera.updateProjectionMatrix();
     halfH = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.position.z;
@@ -96,7 +101,10 @@ export function createSpaceScene(canvas: HTMLCanvasElement, { reducedMotion }: S
   let mx = 0, my = 0, tmx = 0, tmy = 0;
   let last = performance.now(), el = 0;
   let prevY = window.scrollY, lean = 0, accT = 0, accN = 0;
-  const bootT = performance.now();
+  // The intro fade only starts once the first frame has really been drawn (shader compiling can take a while)
+  // and the real Mars map is ready, so the planet appears once, already looking right, instead of changing under you.
+  const MAP_WAIT_MS = 5000;
+  let firstFrameT = -1, fadeStartT = -1;
   const motion = reducedMotion ? 0.25 : 1;
 
   const onPointer = (e: PointerEvent) => {
@@ -129,15 +137,26 @@ export function createSpaceScene(canvas: HTMLCanvasElement, { reducedMotion }: S
     LIGHT.set(-0.85, cur.ly, 0.42).normalize();
     sun.position.copy(LIGHT).multiplyScalar(10);
 
-    const fade = smooth(clamp((now - bootT) / 2800, 0, 1)); // real time, so slow GPUs don't stay dim
+    const clock = performance.now();
+    if (fadeStartT < 0 && firstFrameT >= 0 && (mapState.ready || clock - firstFrameT > MAP_WAIT_MS)) {
+      if (mapState.ready) {
+        // Upload the big texture now, before anything is visible, so it cannot cause a hitch later.
+        renderer.initTexture(marsMat.uniforms.uMap.value as THREE.Texture);
+        marsMat.uniforms.uMix.value = 1;
+      }
+      fadeStartT = clock;
+    }
+    const fade = fadeStartT < 0 ? 0 : smooth(clamp((clock - fadeStartT) / 2800, 0, 1)); // real time, so slow GPUs don't stay dim
     marsMat.uniforms.uFade.value = fade;
-    // Fade the real NASA map in once it has loaded.
-    marsMat.uniforms.uMix.value += ((mapState.ready ? 1 : 0) - marsMat.uniforms.uMix.value) * (1 - Math.exp(-dtReal * 1.2));
+    // If the map arrives late (slow connection), fade it in gently.
+    if (fadeStartT >= 0) marsMat.uniforms.uMix.value += ((mapState.ready ? 1 : 0) - marsMat.uniforms.uMix.value) * (1 - Math.exp(-dtReal * 1.2));
     atmoMat.uniforms.uFade.value = fade;
     const introScale = 0.95 + 0.05 * fade;
 
-    const sx = (Math.random() - 0.5) * launchFx.shake * 2, sy = (Math.random() - 0.5) * launchFx.shake * 2;
-    group.position.set(cur.fx * halfW + mx * 0.14 + sx, cur.fy * halfH - my * 0.1 + sy, 0);
+    const tt = now / 1000;
+    const sx = Math.sin(tt * 53) * 0.6 + Math.sin(tt * 31 + 1.3) * 0.4, sy = Math.sin(tt * 47 + 2.1) * 0.6 + Math.sin(tt * 29) * 0.4;
+    const shakeX = sx * launchFx.shake, shakeY = sy * launchFx.shake; // smooth wobble, not per-frame random noise
+    group.position.set(cur.fx * halfW + mx * 0.14 + shakeX, cur.fy * halfH - my * 0.1 + shakeY, 0);
     group.scale.setScalar(cur.sf * halfH * introScale);
     group.rotation.z = lean;
     // Slow idle spin, plus the planet turns with your scrolling.
@@ -157,6 +176,7 @@ export function createSpaceScene(canvas: HTMLCanvasElement, { reducedMotion }: S
     nebula.update({ y: scrollY + H / 2, el, fade, H, mx, my, narrow });
     debris.update(dt, el, { H, narrow, comets: !reducedMotion });
     renderer.render(scene, camera);
+    if (firstFrameT < 0) firstFrameT = performance.now();
 
     // Parallax + tilt on visuals and big numerals.
     for (const p of parEls) {

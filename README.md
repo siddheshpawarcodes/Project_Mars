@@ -51,6 +51,9 @@ the message is printed in the terminal. In production, email must be configured 
 
 See [docs/change-content.md](docs/change-content.md) and [docs/deploy.md](docs/deploy.md).
 
+**Hosting:** pushing to `main` publishes the site to GitHub Pages through `.github/workflows/deploy.yml`
+(free; repository must be public). It can also run on Vercel with the working server-side contact form.
+
 ## Notes
 
 - The 3D scene respects `prefers-reduced-motion` (slower spin, no comets, no shooting stars) and falls back to a CSS

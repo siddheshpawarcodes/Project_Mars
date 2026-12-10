@@ -38,7 +38,7 @@ export function createDebris(scene: THREE.Scene, camera: THREE.PerspectiveCamera
       im.data[k] = Math.min(255, c*.82 + q*95); im.data[k+1] = Math.min(255, c*.9 + q*42); im.data[k+2] = Math.min(255, c*1.0 - q*30); im.data[k+3] = 255;
     }
     g.putImageData(im,0,0);
-    const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 3); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
     return t;
   })();
 
@@ -77,7 +77,21 @@ export function createDebris(scene: THREE.Scene, camera: THREE.PerspectiveCamera
     return geo;
   }
   const rockGeos = [11, 29, 47, 83].map(makeRock);
-  const rockMat = new THREE.MeshStandardMaterial({ vertexColors:true, map:rockTex, bumpMap:rockTex, bumpScale:7, roughness:.98, metalness:.02 });
+  const rockMat = new THREE.MeshStandardMaterial({ vertexColors:true, map:rockTex, roughness:.98, metalness:.02 });
+  // Triplanar texturing: the rock texture is projected from three directions and blended, so there is no pole
+  // where it pinches into a starburst. The fine relief comes from the mesh itself.
+  rockMat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vOP; varying vec3 vON;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvOP = position; vON = normal;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vOP; varying vec3 vON;')
+      .replace('#include <map_fragment>', `
+        vec3 tw = pow(abs(normalize(vON)), vec3(4.0)); tw /= (tw.x + tw.y + tw.z);
+        vec3 tp = vOP * 1.7;
+        vec4 tc = texture2D(map, tp.yz)*tw.x + texture2D(map, tp.xz)*tw.y + texture2D(map, tp.xy)*tw.z;
+        diffuseColor *= tc;`);
+  };
   // [x as a fraction of half-width, depth, size as a fraction of half-height, start phase]
   const rockDefs: [number, number, number, number][] = [
     [-1.02, 11.6, .36, .10], [ 1.06, 10.9, .30, .62], [-.66, 8.2, .24, .45], [ .72, 7.2, .20, .86],

@@ -4,6 +4,8 @@ import { SITE } from '@/lib/site';
 export const alt = SITE.title;
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
+// Needed so the static GitHub Pages export can include this image.
+export const dynamic = 'force-static';
 
 /** The picture shown when the link is shared: a rust-orange planet rising behind the name. */
 export default function OpenGraphImage() {

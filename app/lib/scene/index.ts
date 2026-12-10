@@ -27,8 +27,9 @@ export interface SceneOptions {
  * Mars moves between the keys defined by `data-mars` attributes on the page sections (see `lib/sections.ts`).
  */
 export function createSpaceScene(canvas: HTMLCanvasElement, { reducedMotion }: SceneOptions): () => void {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
   const maxDpr = Math.min(window.devicePixelRatio, 2);
+  // Smoothing the edges (MSAA) is costly and not needed on dense screens, where pixels are already tiny.
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: window.devicePixelRatio < 1.5, alpha: false, powerPreference: 'high-performance' });
   let dpr = maxDpr;
   renderer.setPixelRatio(dpr);
   renderer.setClearColor(0x000000, 1);
@@ -40,7 +41,7 @@ export function createSpaceScene(canvas: HTMLCanvasElement, { reducedMotion }: S
   const LIGHT = new THREE.Vector3(-0.85, 0.3, 0.42).normalize();
 
   const marsObjects = createMars(scene, LIGHT);
-  const { group, tilt, mars, moon, stars, sun, marsMat, atmoMat, mapState, disposeMap } = marsObjects;
+  const { group, tilt, mars, moon, stars, sun, marsMat, marsFast, atmoMat, mapState, disposeMap } = marsObjects;
   const nebula = createNebula(scene);
   const debris = createDebris(scene, camera);
 
@@ -112,6 +113,16 @@ export function createSpaceScene(canvas: HTMLCanvasElement, { reducedMotion }: S
     tmy = (e.clientY / H) * 2 - 1;
   };
 
+  // Setting a CSS variable makes the browser restyle everything inside, so only do it when the value changed.
+  const lastVar = new WeakMap<HTMLElement, Record<string, string>>();
+  function setVar(el: HTMLElement, name: string, value: string) {
+    const seen = lastVar.get(el) ?? {};
+    if (seen[name] === value) return;
+    seen[name] = value;
+    lastVar.set(el, seen);
+    el.style.setProperty(name, value);
+  }
+
   let raf = 0;
   function frame(now: number) {
     const dtReal = Math.min((now - last) / 1000, 0.05);
@@ -138,18 +149,23 @@ export function createSpaceScene(canvas: HTMLCanvasElement, { reducedMotion }: S
     sun.position.copy(LIGHT).multiplyScalar(10);
 
     const clock = performance.now();
-    if (fadeStartT < 0 && firstFrameT >= 0 && (mapState.ready || clock - firstFrameT > MAP_WAIT_MS)) {
+    if (fadeStartT === -1 && firstFrameT >= 0 && (mapState.ready || clock - firstFrameT > MAP_WAIT_MS)) {
       if (mapState.ready) {
-        // Upload the big texture now, before anything is visible, so it cannot cause a hitch later.
+        // Upload the big texture and compile the light planet shader now, while nothing is visible yet,
+        // so neither can cause a hitch later.
         renderer.initTexture(marsMat.uniforms.uMap.value as THREE.Texture);
         marsMat.uniforms.uMix.value = 1;
+        mars.material = marsFast;
       }
-      fadeStartT = clock;
+      fadeStartT = -2; // draw one hidden frame first, then start the fade
     }
     const fade = fadeStartT < 0 ? 0 : smooth(clamp((clock - fadeStartT) / 2800, 0, 1)); // real time, so slow GPUs don't stay dim
     marsMat.uniforms.uFade.value = fade;
     // If the map arrives late (slow connection), fade it in gently.
-    if (fadeStartT >= 0) marsMat.uniforms.uMix.value += ((mapState.ready ? 1 : 0) - marsMat.uniforms.uMix.value) * (1 - Math.exp(-dtReal * 1.2));
+    if (fadeStartT >= 0) {
+      marsMat.uniforms.uMix.value += ((mapState.ready ? 1 : 0) - marsMat.uniforms.uMix.value) * (1 - Math.exp(-dtReal * 1.2));
+      if (mars.material !== marsFast && mapState.ready && marsMat.uniforms.uMix.value > 0.995) mars.material = marsFast;
+    }
     atmoMat.uniforms.uFade.value = fade;
     const introScale = 0.95 + 0.05 * fade;
 
@@ -177,26 +193,27 @@ export function createSpaceScene(canvas: HTMLCanvasElement, { reducedMotion }: S
     debris.update(dt, el, { H, narrow, comets: !reducedMotion });
     renderer.render(scene, camera);
     if (firstFrameT < 0) firstFrameT = performance.now();
+    if (fadeStartT === -2) fadeStartT = performance.now();
 
     // Parallax + tilt on visuals and big numerals.
     for (const p of parEls) {
       const r = p.getBoundingClientRect();
       if (r.bottom < -200 || r.top > H + 200) continue;
       const off = (r.top + r.height / 2 - H / 2) / H;
-      p.style.setProperty('--py', (off * parseFloat(p.dataset.par ?? '0')).toFixed(1) + 'px');
+      setVar(p, '--py', (off * parseFloat(p.dataset.par ?? '0')).toFixed(1) + 'px');
       if (p.classList.contains('vframe')) {
-        p.style.setProperty('--ry', (mx * 5).toFixed(2) + 'deg');
-        p.style.setProperty('--rx', (-my * 4).toFixed(2) + 'deg');
+        setVar(p, '--ry', (mx * 5).toFixed(1) + 'deg');
+        setVar(p, '--rx', (-my * 4).toFixed(1) + 'deg');
       }
     }
 
     // Adaptive resolution: crisp when the GPU can afford it, lighter when it cannot.
     accT += dtReal;
     accN++;
-    if (accN === 50) {
+    if (accN === 24) {
       const avg = accT / accN;
       if (avg > 0.027 && dpr > 1) {
-        dpr = Math.max(1, dpr - 0.25);
+        dpr = Math.max(1, dpr - (avg > 0.045 ? 0.5 : 0.25));
         renderer.setPixelRatio(dpr);
         measure();
       } else if (avg < 0.019 && dpr < maxDpr) {

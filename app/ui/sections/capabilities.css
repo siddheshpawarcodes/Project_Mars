@@ -12,7 +12,7 @@ section.hscroll{display:block;padding:0;min-height:0}
   clip-path:polygon(0 0,calc(100% - var(--cut)) 0,100% var(--cut),100% 100%,var(--cut) 100%,0 calc(100% - var(--cut)));
   background:linear-gradient(135deg,rgba(255,255,255,.55),rgba(255,255,255,.08) 38%,rgba(var(--accent-rgb),.55))}
 .hcin{position:relative;height:min(580px,72vh);padding:24px 26px 26px;display:flex;flex-direction:column;
-  background:linear-gradient(160deg,rgba(24,24,32,.86),rgba(8,8,12,.82));backdrop-filter:blur(16px);
+  background:linear-gradient(160deg,rgba(24,24,32,.92),rgba(8,8,12,.88));
   clip-path:polygon(0 0,calc(100% - var(--cut) + 1px) 0,100% calc(var(--cut) - 1px),100% 100%,calc(var(--cut) - 1px) 100%,0 calc(100% - var(--cut) + 1px))}
 .hnum{font-family:var(--display);font-size:12px;letter-spacing:.24em;color:var(--accent);display:flex;justify-content:space-between}
 .hnum small{font-family:var(--mono);font-size:10px;letter-spacing:.18em;color:var(--mute)}

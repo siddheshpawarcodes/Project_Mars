@@ -5,9 +5,8 @@ section.chapter.right .visual{order:1}
 .visual{perspective:1400px}
 .vframe{position:relative;padding:1px;clip-path:polygon(0 0,calc(100% - var(--cut)) 0,100% var(--cut),100% 100%,var(--cut) 100%,0 calc(100% - var(--cut)));
   background:linear-gradient(135deg,rgba(255,255,255,.55),rgba(255,255,255,.08) 38%,rgba(var(--accent-rgb),.55));
-  translate:0 var(--py,0);transform:rotateY(var(--ry,0deg)) rotateX(var(--rx,0deg));will-change:transform;
-  filter:drop-shadow(0 30px 60px rgba(0,0,0,.55))}
-.vin{background:linear-gradient(160deg,rgba(20,20,28,.78),rgba(6,6,10,.7));backdrop-filter:blur(18px) saturate(1.3);
+  translate:0 var(--py,0);transform:rotateY(var(--ry,0deg)) rotateX(var(--rx,0deg));will-change:transform}
+.vin{background:linear-gradient(160deg,rgba(20,20,28,.86),rgba(6,6,10,.8));
   clip-path:polygon(0 0,calc(100% - var(--cut) + 1px) 0,100% calc(var(--cut) - 1px),100% 100%,calc(var(--cut) - 1px) 100%,0 calc(100% - var(--cut) + 1px))}
 .vhead{display:flex;align-items:center;gap:7px;padding:14px 20px;border-bottom:1px solid rgba(255,255,255,.08);font-family:var(--mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--mute)}
 .vhead i{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.22)}

@@ -121,6 +121,53 @@ export function createMars(scene: THREE.Scene, LIGHT: THREE.Vector3) {
         gl_FragColor = vec4(lit*uFade, 1.0);
       }`
   });
+  // Lightweight version used once the real map is showing. The generated craters and canyons are hidden by then
+  // anyway, so skipping them makes the planet several times cheaper to draw (this was most of the frame time).
+  const marsFast = new THREE.ShaderMaterial({
+    uniforms:{ uLight:marsMat.uniforms.uLight, uFade:marsMat.uniforms.uFade, uMap:marsMat.uniforms.uMap },
+    vertexShader: marsMat.vertexShader,
+    fragmentShader:`
+      precision highp float;
+      varying vec3 vPos; varying vec3 vV; varying vec2 vUv;
+      uniform vec3 uLight; uniform float uFade; uniform sampler2D uMap;
+      uniform mat3 normalMatrix;
+      float hash(vec3 p){p=fract(p*0.3183099+.1);p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+      float noise(vec3 x){vec3 i=floor(x);vec3 f=fract(x);f=f*f*(3.0-2.0*f);
+        return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
+                   mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}
+      void main(){
+        vec3 p = normalize(vPos);
+        float fine = noise(p*22.0)*.67 + noise(p*44.0)*.33;
+        vec3 tx = texture2D(uMap, vUv).rgb;
+        float tl = dot(tx, vec3(.299,.587,.114));
+        vec3 tcol = mix(vec3(tl), tx, 1.3) * vec3(1.32,.96,.66);
+        tcol *= min(1.0, .62/max(tl, .001));
+        tcol = pow(max(tcol, vec3(0.)), vec3(1.5)) * 2.1;
+        tcol *= .94 + .12*fine;
+        float tlSoft = dot(texture2D(uMap, vUv, 3.0).rgb, vec3(.299,.587,.114));
+        float h = (tlSoft - .42);
+        vec3 col = mix(vec3(.5,.2,.11), tcol*(.85 + .3*smoothstep(-1.2,.3,h)), .94);
+
+        vec3 No = p;
+        vec3 dpdx = dFdx(vPos), dpdy = dFdy(vPos);
+        float dhx = dFdx(h)*.011, dhy = dFdy(h)*.011;
+        vec3 r1 = cross(dpdy,No), r2 = cross(No,dpdx);
+        float det = dot(dpdx,r1);
+        vec3 grad = sign(det)*(dhx*r1 + dhy*r2);
+        vec3 Nb = normalize(abs(det)*No - grad);
+        vec3 N = normalize(normalMatrix*Nb);
+        vec3 Ns = normalize(normalMatrix*No);
+
+        float d = dot(N, normalize(uLight));
+        float diff = smoothstep(-.06,.85,d);
+        float rim = pow(1.0-max(dot(Ns,normalize(vV)),0.0), 3.0);
+        float lim = smoothstep(-.3,.8,dot(Ns,normalize(uLight)));
+        vec3 lit = col*(.035 + diff*1.9);
+        lit += vec3(1.0,.52,.26)*rim*(.25 + 1.5*lim);
+        lit = 1.0 - exp(-lit);
+        gl_FragColor = vec4(lit*uFade, 1.0);
+      }`
+  });
   const atmoMat = new THREE.ShaderMaterial({
     uniforms:{uLight:{value:LIGHT}, uFade:{value:0}},
     vertexShader:`varying vec3 vN; void main(){vN=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
@@ -173,5 +220,5 @@ export function createMars(scene: THREE.Scene, LIGHT: THREE.Vector3) {
   const stars = new THREE.Points(sg, new THREE.PointsMaterial({color:0xffffff, size:.42, sizeAttenuation:true, transparent:true, opacity:.8}));
   scene.add(stars);
 
-  return { group, tilt, mars, moon, stars, sun, marsMat, atmoMat, mapState, disposeMap };
+  return { group, tilt, mars, moon, stars, sun, marsMat, marsFast, atmoMat, mapState, disposeMap };
 }

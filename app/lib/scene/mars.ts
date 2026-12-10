@@ -32,18 +32,18 @@ export function createMars(scene: THREE.Scene, LIGHT: THREE.Vector3) {
   `;
 
   const marsMat = new THREE.ShaderMaterial({
-    uniforms:{uLight:{value:LIGHT}, uFade:{value:0}},
+    uniforms:{uLight:{value:LIGHT}, uFade:{value:0}, uMap:{value:null as THREE.Texture | null}, uMix:{value:0}},
     vertexShader:`
-      varying vec3 vPos; varying vec3 vV;
+      varying vec3 vPos; varying vec3 vV; varying vec2 vUv;
       void main(){
-        vPos = position;
+        vPos = position; vUv = uv;
         vec4 mv = modelViewMatrix*vec4(position,1.0); vV = normalize(-mv.xyz);
         gl_Position = projectionMatrix*mv;
       }`,
     fragmentShader:`
       precision highp float;
-      varying vec3 vPos; varying vec3 vV;
-      uniform vec3 uLight; uniform float uFade;
+      varying vec3 vPos; varying vec3 vV; varying vec2 vUv;
+      uniform vec3 uLight; uniform float uFade; uniform sampler2D uMap; uniform float uMix;
       uniform mat3 normalMatrix;
       ${NOISE}
       void main(){
@@ -56,37 +56,49 @@ export function createMars(scene: THREE.Scene, LIGHT: THREE.Vector3) {
         float fine = fbm4(p*22.0);
         float grain = fbm4(p*70.0)*smoothstep(.02,.004,fw);
 
-        float h = craters(p,3.2,.2,fw)*.5 + craters(p,8.0,.26,fw)*.38 + craters(p,20.0,.34,fw)*.28
-                + craters(p,46.0,.36,fw)*.15 + craters(p,100.0,.3,fw)*.06;
-        h += (fbm4(p*9.0)-.5)*.9;
-        // Wrinkle ridges and rugged ground (fades out when the planet is small on screen).
-        float rg = 1.0 - abs(fbm4(p*16.0+2.0)*2.0-1.0);
-        h += rg*rg*rg*.42*smoothstep(.012,.003,fw);
+        // How much of the real NASA map is showing (fades in once the image has loaded).
+        float real = uMix;
+        float rg = 1.0 - abs(fbm4(p*16.0+2.0)*2.0-1.0);   // wrinkle ridges
+        float hBig = craters(p,3.2,.2,fw)*.5 + craters(p,8.0,.26,fw)*.38 + craters(p,20.0,.34,fw)*.28 + (fbm4(p*9.0)-.5)*.9;
+        float hFine = craters(p,46.0,.36,fw)*.15 + craters(p,100.0,.3,fw)*.06 + rg*rg*rg*.42*smoothstep(.012,.003,fw);
+        // Large generated craters would clash with the real ones in the map, so they fade out; fine detail stays.
+        float h = hBig*(1.0 - real*.9) + hFine;
 
-        // Valles Marineris: a wide main canyon, tributaries and fine cracks.
+        // Generated Valles Marineris: wide main canyon, tributaries and fine cracks (replaced by the real one).
         float lon = atan(p.z,p.x);
         float wob = fbm4(p*3.0+5.0);
         float cy = p.y + .12 - (wob-.5)*.22 + sin(lon*3.0)*.025;
         float cmask = smoothstep(-.5,.25,sin(lon+.5));
-        float wid = .018 + .075*smoothstep(.35,.7,fbm4(p*2.6+1.0)) + .02*fbm4(p*7.0);   // narrow gorges swelling into wide chasms
+        float wid = .018 + .075*smoothstep(.35,.7,fbm4(p*2.6+1.0)) + .02*fbm4(p*7.0);
         float canyon = smoothstep(wid,wid*.25,abs(cy))*cmask;
         float cy2 = p.y + .06 - (fbm4(p*4.5+9.0)-.5)*.34;
         float trib = smoothstep(.013,.0,abs(cy2))*smoothstep(.5,.66,fbm4(p*3.0+2.0))*cmask;
         float rid = abs(fbm4(p*5.5+7.0)-.5);
         float cracks = smoothstep(.015,.0,rid)*smoothstep(.45,.62,fbm4(p*2.2+4.0));
-        h -= canyon*4.0 + trib*1.8 + cracks*.7;
+        h -= (canyon*4.0 + trib*1.8 + cracks*.7)*(1.0 - real);
 
         vec3 dark = vec3(.16,.075,.05), basalt = vec3(.34,.15,.09), rust = vec3(.90,.31,.11), sand = vec3(.88,.45,.21);
         vec3 dust = mix(rust, sand, smoothstep(.36,.72,mid));
         vec3 col = mix(basalt, dust, smoothstep(.30,.42,big));
         col = mix(col, dark, smoothstep(.30,.20,big)*.7);
         float blot = smoothstep(.52,.68,fbm(p*5.0 + wv*1.5 + 17.0));
-        col *= 1.0 - .5*blot;                                  // dark mottling like windblown basalt
+        col *= 1.0 - .5*blot;
         col *= .70 + .6*fine + (grain-.25)*.3;
-        col *= .78 + .45*smoothstep(-1.2,.3,h);          // pits darker, rims lighter
-        col = mix(col, dark*.9, clamp(canyon*.55 + trib*.5 + cracks*.6,0.,1.));
+        col *= .78 + .45*smoothstep(-1.2,.3,h);
+        col = mix(col, dark*.9, clamp(canyon*.55 + trib*.5 + cracks*.6,0.,1.)*(1.0 - real));
         float pole = smoothstep(.93,.985, abs(p.y) + (mid-.5)*.05);
-        col = mix(col, vec3(.78,.66,.58), pole*.6);
+        col = mix(col, vec3(.78,.66,.58), pole*.6*(1.0 - real));
+
+        // Real surface colours from the NASA / JPL / USGS Viking mosaic, graded warmer and clamped.
+        vec3 tx = texture2D(uMap, vUv).rgb;
+        float tl = dot(tx, vec3(.299,.587,.114));
+        vec3 tcol = mix(vec3(tl), tx, 1.3) * vec3(1.32,.96,.66);
+        tcol *= min(1.0, .62/max(tl, .001));                   // tame the bright dust haze
+        tcol = pow(max(tcol, vec3(0.)), vec3(1.5)) * 2.1;      // more contrast: dark basalt vs bright dust
+        tcol *= .82 + .4*fine + (grain-.25)*.2;                 // fine grain on top of the real colours
+        float tlSoft = dot(texture2D(uMap, vUv, 3.0).rgb, vec3(.299,.587,.114));   // blurred, so it gives broad relief, not pixel noise
+        h += (tlSoft - .42)*1.6*real;
+        col = mix(col, tcol*(.85 + .3*smoothstep(-1.2,.3,h)), real*.94);
 
         vec3 No = normalize(vPos);
         vec3 dpdx = dFdx(vPos), dpdy = dFdy(vPos);
@@ -124,6 +136,24 @@ export function createMars(scene: THREE.Scene, LIGHT: THREE.Vector3) {
     side:THREE.BackSide, blending:THREE.AdditiveBlending, transparent:true, depthWrite:false
   });
 
+  // Real Mars map (public domain: NASA / JPL / USGS Viking colour mosaic). Loaded after the page is up;
+  // until it arrives, and if it fails, the generated surface is shown.
+  const mapState = { ready: false };
+  let mapTexture: THREE.Texture | null = null;
+  new THREE.TextureLoader().load(
+    `${process.env.NEXT_PUBLIC_BASE_PATH ?? ''}/textures/mars-color.jpg`,
+    (t) => {
+      t.anisotropy = 8;
+      t.needsUpdate = true;
+      mapTexture = t;
+      marsMat.uniforms.uMap.value = t;
+      mapState.ready = true;
+    },
+    undefined,
+    () => console.warn('Mars map could not be loaded; using the generated surface.'),
+  );
+  const disposeMap = () => mapTexture?.dispose();
+
   const group = new THREE.Group(); scene.add(group);
   const tilt = new THREE.Group(); tilt.rotation.z = .44; group.add(tilt);
   const mars = new THREE.Mesh(new THREE.SphereGeometry(1,192,128), marsMat); tilt.add(mars);
@@ -143,5 +173,5 @@ export function createMars(scene: THREE.Scene, LIGHT: THREE.Vector3) {
   const stars = new THREE.Points(sg, new THREE.PointsMaterial({color:0xffffff, size:.42, sizeAttenuation:true, transparent:true, opacity:.8}));
   scene.add(stars);
 
-  return { group, tilt, mars, moon, stars, sun, marsMat, atmoMat };
+  return { group, tilt, mars, moon, stars, sun, marsMat, atmoMat, mapState, disposeMap };
 }

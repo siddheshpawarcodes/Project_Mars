@@ -12,7 +12,11 @@ export function Contact() {
           Tell us about your <em>idea.</em>
         </h2>
         <ContactForm />
-        <footer>&copy; {SITE.copyright}</footer>
+        <footer>
+          &copy; {SITE.copyright}
+          <br />
+          Mars map: NASA / JPL / USGS (Viking colour mosaic, public domain)
+        </footer>
       </div>
     </section>
   );

@@ -40,7 +40,7 @@ export function createSpaceScene(canvas: HTMLCanvasElement, { reducedMotion }: S
   const LIGHT = new THREE.Vector3(-0.85, 0.3, 0.42).normalize();
 
   const marsObjects = createMars(scene, LIGHT);
-  const { group, tilt, mars, moon, stars, sun, marsMat, atmoMat } = marsObjects;
+  const { group, tilt, mars, moon, stars, sun, marsMat, atmoMat, mapState, disposeMap } = marsObjects;
   const nebula = createNebula(scene);
   const debris = createDebris(scene, camera);
 
@@ -131,6 +131,8 @@ export function createSpaceScene(canvas: HTMLCanvasElement, { reducedMotion }: S
 
     const fade = smooth(clamp((now - bootT) / 2800, 0, 1)); // real time, so slow GPUs don't stay dim
     marsMat.uniforms.uFade.value = fade;
+    // Fade the real NASA map in once it has loaded.
+    marsMat.uniforms.uMix.value += ((mapState.ready ? 1 : 0) - marsMat.uniforms.uMix.value) * (1 - Math.exp(-dtReal * 1.2));
     atmoMat.uniforms.uFade.value = fade;
     const introScale = 0.95 + 0.05 * fade;
 
@@ -212,6 +214,7 @@ export function createSpaceScene(canvas: HTMLCanvasElement, { reducedMotion }: S
       if (Array.isArray(mat)) mat.forEach((x) => x.dispose());
       else mat?.dispose?.();
     });
+    disposeMap();
     renderer.dispose();
   };
 }

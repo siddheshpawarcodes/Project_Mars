@@ -55,6 +55,7 @@ See [docs/change-content.md](docs/change-content.md) and [docs/deploy.md](docs/d
 
 - The 3D scene respects `prefers-reduced-motion` (slower spin, no comets, no shooting stars) and falls back to a CSS
   planet when WebGL is unavailable.
-- Mars and the rocks are generated in shaders and code: there are no image files to download. For even more
-  photographic detail, real NASA texture maps can replace the Mars shader (see `app/lib/scene/mars.ts`).
+- Mars uses the public-domain NASA / JPL / USGS Viking colour mosaic (`public/textures/mars-color.jpg`, 3840x1920,
+  from Wikimedia Commons) for its real colours and craters, with generated fine detail on top. It loads after the page and
+  fades in; if it fails to load, the fully generated surface is shown. The asteroids are generated in code.
 - Placeholder content: company name, the three projects, the four statistics and the contact recipient.

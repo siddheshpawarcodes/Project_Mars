@@ -1,0 +1,13 @@
+/* contact */
+#contact{flex-direction:column;justify-content:flex-end;align-items:center;text-align:center;padding-bottom:7vh}
+#contact .label{justify-content:center}
+#contact .content{max-width:560px;width:100%}
+form{display:flex;flex-direction:column;gap:14px;margin-top:6px;text-align:left}
+input,textarea{font:inherit;font-weight:300;color:var(--fg);background:rgba(0,0,0,.45);border:0;border-bottom:1px solid var(--line);padding:15px 4px;outline:none;transition:.3s;font-size:15px;resize:none;backdrop-filter:blur(4px)}
+input:focus,textarea:focus{border-color:var(--accent)}
+input::placeholder,textarea::placeholder{color:rgba(246,241,234,.38)}
+form .btn{align-self:center;margin-top:20px}
+.sent{margin-top:20px;font-family:var(--mono);font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--accent)}
+footer{margin-top:70px;font-family:var(--mono);font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:rgba(246,241,234,.35)}
+.ferr{margin:-6px 0 2px;font-family:var(--mono);font-size:11px;letter-spacing:.1em;color:#ff9a7a;text-align:left}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0;pointer-events:none}

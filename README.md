@@ -1,0 +1,60 @@
+# Windomaker website
+
+A space-themed company site: a rotating Mars, nebula backdrop, drifting asteroids and comets, and a scroll story
+called **"Launch your business"** (Ignition → Liftoff → Orbit → Landing → Mission control → Contact).
+
+"Windomaker" is a **placeholder name**. Change it in [`app/lib/site.ts`](app/lib/site.ts).
+
+## Quick start
+
+```bash
+npm install
+npm run dev        # http://localhost:3000
+npm run build      # production build
+npm run typecheck  # TypeScript check
+```
+
+## Tech
+
+Next.js (App Router) · TypeScript · Three.js (plain, no wrapper) · zod · Resend (contact email) · Vercel.
+
+## Where things live
+
+```
+app/
+  layout.tsx, page.tsx      page shell and the order of sections
+  globals.css               colours, fonts, shared type (design tokens)
+  ui/                       everything you see
+    sections/               one file per page section (+ its .css)
+    visuals/                the SVG drawings and the code-editor mock-up
+    layout/                 header, mission ticker, side dot navigation
+    space/                  3D canvas, shooting stars, launch button, scroll effects
+    components/             button, chip list, glass frame
+  lib/                      everything that is not visible
+    data.ts                 ALL page text: chapters, capabilities, projects, stats, services
+    site.ts                 company name, description, menu links
+    sections.ts             section ids, side-dot labels, where Mars sits in each section
+    definitions.ts          types + contact form validation (zod)
+    actions.ts              server action that sends the contact message
+    scene/                  Three.js: mars.ts, nebula.ts, debris.ts, palettes.ts, index.ts
+    hooks/                  scroll behaviours (reveal, count-up, sideways cards, stacking cards)
+docs/                       how to change content, how to deploy
+```
+
+Styles are plain `.css` files next to each component (class names are shared between sections, so CSS Modules
+were not used). Colours and spacing come from the variables at the top of `app/globals.css`.
+
+## Environment variables
+
+Copy `.env.example` to `.env.local`. Without `RESEND_API_KEY` the contact form still works in development:
+the message is printed in the terminal. In production, email must be configured or the form reports an error.
+
+See [docs/change-content.md](docs/change-content.md) and [docs/deploy.md](docs/deploy.md).
+
+## Notes
+
+- The 3D scene respects `prefers-reduced-motion` (slower spin, no comets, no shooting stars) and falls back to a CSS
+  planet when WebGL is unavailable.
+- Mars and the rocks are generated in shaders and code: there are no image files to download. For even more
+  photographic detail, real NASA texture maps can replace the Mars shader (see `app/lib/scene/mars.ts`).
+- Placeholder content: company name, the three projects, the four statistics and the contact recipient.

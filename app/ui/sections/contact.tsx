@@ -1,0 +1,19 @@
+import { SITE } from '@/lib/site';
+import { sectionProps } from '@/lib/sections';
+import { ContactForm } from './contact-form';
+import './contact.css';
+
+export function Contact() {
+  return (
+    <section {...sectionProps('contact')}>
+      <div className="content">
+        <div className="label reveal">Start your mission</div>
+        <h2 className="reveal" style={{ '--d': '.1s' } as React.CSSProperties}>
+          Tell us about your <em>idea.</em>
+        </h2>
+        <ContactForm />
+        <footer>&copy; {SITE.copyright}</footer>
+      </div>
+    </section>
+  );
+}

@@ -1,0 +1,32 @@
+/* ---------- Capabilities: slides in from the right, leaves to the left ---------- */
+.defs{position:absolute;width:0;height:0;overflow:hidden}
+section.hscroll{display:block;padding:0;min-height:0}
+.hpin{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;display:flex;align-items:center}
+.htrack{position:relative;display:flex;align-items:center;gap:clamp(24px,3vw,52px);padding:0 9vw;flex:0 0 auto;will-change:transform}
+.hintro{flex:0 0 auto;width:min(580px,82vw)}
+.hintro h2{font-size:clamp(34px,4.8vw,78px)}
+.hhint{font-family:var(--mono);font-size:11px;letter-spacing:.28em;text-transform:uppercase;color:var(--mute);display:flex;align-items:center;gap:14px}
+.hhint::after{content:"";width:60px;height:1px;background:var(--mute);animation:nudge 1.6s ease-in-out infinite}
+@keyframes nudge{50%{transform:translateX(10px)}}
+.hcard{flex:0 0 auto;width:min(410px,78vw);padding:1px;will-change:transform;
+  clip-path:polygon(0 0,calc(100% - var(--cut)) 0,100% var(--cut),100% 100%,var(--cut) 100%,0 calc(100% - var(--cut)));
+  background:linear-gradient(135deg,rgba(255,255,255,.55),rgba(255,255,255,.08) 38%,rgba(var(--accent-rgb),.55))}
+.hcin{position:relative;height:min(580px,72vh);padding:24px 26px 26px;display:flex;flex-direction:column;
+  background:linear-gradient(160deg,rgba(24,24,32,.86),rgba(8,8,12,.82));backdrop-filter:blur(16px);
+  clip-path:polygon(0 0,calc(100% - var(--cut) + 1px) 0,100% calc(var(--cut) - 1px),100% 100%,calc(var(--cut) - 1px) 100%,0 calc(100% - var(--cut) + 1px))}
+.hnum{font-family:var(--display);font-size:12px;letter-spacing:.24em;color:var(--accent);display:flex;justify-content:space-between}
+.hnum small{font-family:var(--mono);font-size:10px;letter-spacing:.18em;color:var(--mute)}
+.hart{display:block;width:100%;height:auto;margin:16px 0 20px;flex:0 0 auto}
+.hcin h3{font-family:var(--display);font-weight:700;text-transform:uppercase;font-size:clamp(17px,1.55vw,22px);letter-spacing:.05em;line-height:1.2;margin-bottom:12px}
+.hcin p{font-size:14px;line-height:1.65;color:var(--mute)}
+.hchips{margin-top:auto;padding-top:16px;display:flex;flex-wrap:wrap;gap:8px}
+.hchips span{font-family:var(--mono);font-size:9.5px;letter-spacing:.14em;text-transform:uppercase;padding:8px 13px;border:1px solid rgba(255,255,255,.22);border-radius:99px;color:var(--fg)}
+.hend{flex:0 0 auto;width:min(560px,82vw);padding-left:3vw}
+.hbar{position:absolute;left:9vw;right:9vw;bottom:6vh;height:2px;background:rgba(255,255,255,.14);overflow:hidden}
+.hbar i{display:block;height:100%;background:var(--accent);transform-origin:left;transform:scaleX(0);box-shadow:0 0 10px var(--accent)}
+.hmeta{position:absolute;left:9vw;bottom:calc(6vh + 14px);font-family:var(--mono);font-size:10px;letter-spacing:.24em;text-transform:uppercase;color:var(--mute)}
+.hart .st{fill:none;stroke:#fff;stroke-opacity:.75;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.bar{transform-box:fill-box;transform-origin:50% 100%;animation:grow 2.8s ease-in-out infinite alternate}
+@keyframes grow{from{transform:scaleY(.42)}to{transform:scaleY(1)}}
+.led{animation:blink 1.6s ease-in-out infinite}
+.dash{stroke-dasharray:4 6;animation:flow 1.2s linear infinite}

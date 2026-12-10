@@ -62,7 +62,7 @@ export function createMars(scene: THREE.Scene, LIGHT: THREE.Vector3) {
         float hBig = craters(p,3.2,.2,fw)*.5 + craters(p,8.0,.26,fw)*.38 + craters(p,20.0,.34,fw)*.28 + (fbm4(p*9.0)-.5)*.9;
         float hFine = craters(p,46.0,.36,fw)*.15 + craters(p,100.0,.3,fw)*.06 + rg*rg*rg*.42*smoothstep(.012,.003,fw);
         // Large generated craters would clash with the real ones in the map, so they fade out; fine detail stays.
-        float h = hBig*(1.0 - real*.9) + hFine;
+        float h = hBig*(1.0 - real*.9) + hFine*(1.0 - real*.8);
 
         // Generated Valles Marineris: wide main canyon, tributaries and fine cracks (replaced by the real one).
         float lon = atan(p.z,p.x);
@@ -95,14 +95,14 @@ export function createMars(scene: THREE.Scene, LIGHT: THREE.Vector3) {
         vec3 tcol = mix(vec3(tl), tx, 1.3) * vec3(1.32,.96,.66);
         tcol *= min(1.0, .62/max(tl, .001));                   // tame the bright dust haze
         tcol = pow(max(tcol, vec3(0.)), vec3(1.5)) * 2.1;      // more contrast: dark basalt vs bright dust
-        tcol *= .82 + .4*fine + (grain-.25)*.2;                 // fine grain on top of the real colours
+        tcol *= .94 + .12*fine;                                 // a touch of variation on the real colours
         float tlSoft = dot(texture2D(uMap, vUv, 3.0).rgb, vec3(.299,.587,.114));   // blurred, so it gives broad relief, not pixel noise
-        h += (tlSoft - .42)*1.6*real;
+        h += (tlSoft - .42)*1.0*real;
         col = mix(col, tcol*(.85 + .3*smoothstep(-1.2,.3,h)), real*.94);
 
         vec3 No = normalize(vPos);
         vec3 dpdx = dFdx(vPos), dpdy = dFdy(vPos);
-        float K = .026;
+        float K = mix(.026, .011, real);                          // gentler relief once the real map is showing
         float dhx = dFdx(h)*K, dhy = dFdy(h)*K;
         vec3 r1 = cross(dpdy,No), r2 = cross(No,dpdx);
         float det = dot(dpdx,r1);

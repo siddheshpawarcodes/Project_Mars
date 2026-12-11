@@ -27,7 +27,8 @@ export interface SceneOptions {
  * Mars moves between the keys defined by `data-mars` attributes on the page sections (see `lib/sections.ts`).
  */
 export function createSpaceScene(canvas: HTMLCanvasElement, { reducedMotion }: SceneOptions): () => void {
-  const maxDpr = Math.min(window.devicePixelRatio, 2);
+  const coarse = matchMedia('(pointer: coarse)').matches; // phones and tablets
+  const maxDpr = Math.min(window.devicePixelRatio, coarse ? 1.5 : 2);
   // Smoothing the edges (MSAA) is costly and not needed on dense screens, where pixels are already tiny.
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: window.devicePixelRatio < 1.5, alpha: false, powerPreference: 'high-performance' });
   let dpr = maxDpr;
@@ -45,6 +46,15 @@ export function createSpaceScene(canvas: HTMLCanvasElement, { reducedMotion }: S
   const nebula = createNebula(scene);
   const debris = createDebris(scene, camera);
 
+  // Compile every shader now, including things that are hidden until later (comets, asteroids). Otherwise each one
+  // compiles the first time it appears, which shows up as a stutter.
+  {
+    const hidden: THREE.Object3D[] = [];
+    scene.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true; } });
+    renderer.compile(scene, camera);
+    hidden.forEach((o) => { o.visible = false; });
+  }
+
   // Keyframes from the DOM: x, y, planet size, spin, light height.
   const keys: MarsKey[] = [];
   document.querySelectorAll<HTMLElement>('[data-mars]').forEach((el) => {
@@ -58,7 +68,7 @@ export function createSpaceScene(canvas: HTMLCanvasElement, { reducedMotion }: S
   const parEls = [...document.querySelectorAll<HTMLElement>('[data-par]')];
 
   let W = 1, H = 1, halfH = 1, halfW = 1, narrow = false;
-  let sizedW = 0, sizedH = 0, sizedDpr = 0;
+  let sizedW = 0, sizedH = 0, sizedDpr = 0, redrawNow = false;
   function measure() {
     W = window.innerWidth;
     H = window.innerHeight;
@@ -67,6 +77,7 @@ export function createSpaceScene(canvas: HTMLCanvasElement, { reducedMotion }: S
     if (W !== sizedW || H !== sizedH || dpr !== sizedDpr) {
       sizedW = W; sizedH = H; sizedDpr = dpr;
       renderer.setSize(W, H, false);
+      redrawNow = true;
     }
     camera.aspect = W / H;
     camera.updateProjectionMatrix();
@@ -78,6 +89,9 @@ export function createSpaceScene(canvas: HTMLCanvasElement, { reducedMotion }: S
       const top = k.el.offsetTop, h = k.el.offsetHeight;
       k.c = k.at === 'start' ? top + H / 2 : k.at === 'end' ? top + h - H / 2 : top + h / 2;
     }
+    // Resizing a canvas empties it. Draw straight away so the empty canvas is never shown (that was the flicker).
+    if (redrawNow && firstFrameT >= 0) renderer.render(scene, camera);
+    redrawNow = false;
   }
 
   function target(): MarsPose {
@@ -101,7 +115,7 @@ export function createSpaceScene(canvas: HTMLCanvasElement, { reducedMotion }: S
   const cur: MarsPose = { fx: 0, fy: 1.75, sf: 2.15, spin: 0.05, ly: -0.55 };
   let mx = 0, my = 0, tmx = 0, tmy = 0;
   let last = performance.now(), el = 0;
-  let prevY = window.scrollY, lean = 0, accT = 0, accN = 0;
+  let prevY = window.scrollY, lean = 0, accT = 0, accN = 0, settleUntil = performance.now() + 4000; // ignore start-up
   // The intro fade only starts once the first frame has really been drawn (shader compiling can take a while)
   // and the real Mars map is ready, so the planet appears once, already looking right, instead of changing under you.
   const MAP_WAIT_MS = 5000;
@@ -124,7 +138,13 @@ export function createSpaceScene(canvas: HTMLCanvasElement, { reducedMotion }: S
   }
 
   let raf = 0;
+  const FRAME_MS = 1000 / 60 - 1.5;
   function frame(now: number) {
+    // Hold a steady 60 frames a second. On 120 Hz screens an uncapped loop swings between fast and slow, which feels worse.
+    if (now - last < FRAME_MS) {
+      raf = requestAnimationFrame(frame);
+      return;
+    }
     const dtReal = Math.min((now - last) / 1000, 0.05);
     last = now;
     const dt = dtReal * motion;
@@ -207,22 +227,22 @@ export function createSpaceScene(canvas: HTMLCanvasElement, { reducedMotion }: S
       }
     }
 
-    // Adaptive resolution: crisp when the GPU can afford it, lighter when it cannot.
-    accT += dtReal;
-    accN++;
-    if (accN === 24) {
-      const avg = accT / accN;
-      if (avg > 0.027 && dpr > 1) {
-        dpr = Math.max(1, dpr - (avg > 0.045 ? 0.5 : 0.25));
-        renderer.setPixelRatio(dpr);
-        measure();
-      } else if (avg < 0.019 && dpr < maxDpr) {
-        dpr = Math.min(maxDpr, dpr + 0.25);
-        renderer.setPixelRatio(dpr);
-        measure();
+    // Adaptive resolution. Only ever steps DOWN, and waits after each change: moving both ways made it flip back and
+    // forth, and every change reallocates the canvas (a hitch plus a visible change of sharpness).
+    if (now > settleUntil) {
+      accT += dtReal;
+      accN++;
+      if (accN === 45) {
+        const avg = accT / accN;
+        if (avg > 0.025 && dpr > 1) {
+          dpr = Math.max(1, dpr - (avg > 0.045 ? 0.5 : 0.25));
+          renderer.setPixelRatio(dpr);
+          measure();
+          settleUntil = now + 2500;
+        }
+        accT = 0;
+        accN = 0;
       }
-      accT = 0;
-      accN = 0;
     }
     raf = requestAnimationFrame(frame);
   }

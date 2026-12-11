@@ -24,3 +24,10 @@ svg .big{font-family:var(--display);font-weight:600;fill:#fff}
 .acc-f{fill:var(--accent)} .acc-s{stroke:var(--accent)}
 .flow{animation:flow 1.4s linear infinite}
 @keyframes flow{to{stroke-dashoffset:-20}}
+
+/* Phones and tablets: stack text above the visual. Kept here, after the base rules, so it is not overridden. */
+@media (max-width: 980px) {
+  section.chapter { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-end; gap: 40px; padding: 120px 7vw 10vh; }
+  section.chapter .content, section.chapter.right .content { order: 1; }
+  section.chapter .visual, section.chapter.right .visual { order: 2; }
+}

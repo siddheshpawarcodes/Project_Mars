@@ -49,6 +49,9 @@ were not used). Colours and spacing come from the variables at the top of `app/g
 Copy `.env.example` to `.env.local`. Without `RESEND_API_KEY` the contact form still works in development:
 the message is printed in the terminal. In production, email must be configured or the form reports an error.
 
+**AI agents / new developers:** start with [AGENTS.md](AGENTS.md), then [docs/architecture.md](docs/architecture.md) and
+[docs/worklog.md](docs/worklog.md).
+
 See [docs/change-content.md](docs/change-content.md) and [docs/deploy.md](docs/deploy.md).
 
 **Hosting:** pushing to `main` publishes the site to GitHub Pages through `.github/workflows/deploy.yml`

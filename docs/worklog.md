@@ -1,0 +1,64 @@
+# Worklog
+
+Running history of the project for the next person or agent. Newest entries last in the history; keep **Open items**
+current. Add a dated entry for every meaningful change. No secrets, personal details or local paths here.
+
+## Open items
+
+- [ ] **Contact form on GitHub Pages is not connected.** Create a form (Formspree / Web3Forms), add its URL as the repo
+      variable `FORM_ENDPOINT` (Settings → Secrets and variables → Actions → Variables), re-run the workflow.
+- [ ] Replace placeholders: company name (`app/lib/site.ts`), three case studies, four statistics (`app/lib/data.ts`),
+      contact recipient.
+- [ ] Check very narrow phones (< 360 px) and landscape; the Liftoff and Mission sections were not individually
+      screenshotted on phone (they share chapter CSS with the ones that were).
+- [ ] Real-device smoothness not yet confirmed (all profiling was on software rendering). If weak phones stutter,
+      render the nebula at lower resolution.
+- [ ] Minor: faint square patches around some stars near the bottom of the page.
+- [ ] Not yet confirmed on a real phone: glass buttons and the latest text-visibility changes.
+
+## History
+
+**Initial build** — Next.js + TypeScript + Three.js site: Mars hero, scroll story, capabilities, work, contact; nebula,
+asteroids, comets; generated Mars surface. (`51d43ca`)
+
+**Real Mars map** — switched to the public-domain NASA/JPL/USGS Viking mosaic with generated fine detail on top;
+softened detail when the real map shows. (`29037ed`, `7c634ef`)
+
+**GitHub Pages hosting** — static-export mode in `next.config.mjs`, `actions.static.ts`, deploy workflow, docs.
+Needed: token with Workflows permission for the first push; Pages source set to "GitHub Actions". Also fixed the
+asteroid texture pinch at the poles with triplanar mapping. (`0b9683b`)
+
+**Hero flicker at launch** — Mars crossfade from generated to real texture was happening after the hero was visible;
+launch shake used `Math.random()` per frame. Now: fade is gated until the map is ready, shaders pre-warmed, shake is
+smooth. (`e66ddfc`)
+
+**"Feels like 5 fps"** — profiling showed the Mars shader was ~75 % of frame time and `backdrop-filter` blurs over the
+live canvas were expensive. Added the lighter `marsFast` shader, removed blurs and big drop-shadows, capped pixel
+ratio, added the frame limiter. (`cb093f6`)
+
+**Periodic flicker on phones (every 2–3 s)** — adaptive resolution flipped up and down, and each flip wiped the
+canvas. Now resolution only steps down, `setSize` only on real changes. User confirmed it was gone. (`b7c99ff`)
+
+**Phone layout bug** — chapter sections stayed two-column on phones and overflowed horizontally (rule in
+`globals.css` lost to a later rule in `chapter.css`). Moved the rule into `chapter.css`; verified no horizontal
+overflow in every section at 375 px. (`2941dad`)
+
+**Hero text readability** — text over bright Mars was hard to read. Added `.hero-copy` wrapper with a dark glow,
+brighter tagline/blurb. (`6fe9cb7`)
+
+**Glass buttons + clearer text** — iOS-style glass buttons; white 600-weight hero title, stronger glow, brighter nav
+links, `--mute` raised to .84, stronger lead-paragraph shadow. (`01883cc`)
+
+**Orange glassmorphism buttons** — buttons restyled as translucent orange glass over a strong blur; primary has a
+deeper tint. Checked on the desktop hero and header. Pushed and deployed. (`ac78271`)
+
+**Agent documentation** — added `AGENTS.md`, `CLAUDE.md`, `docs/architecture.md` and this log so any AI agent can
+get up to speed from the repo alone.
+
+## Lessons learned (short)
+
+- Profile before optimising: the planet shader, not the geometry, was the bottleneck.
+- Anything that clears or resizes the canvas shows as flicker; anything that blurs the canvas costs a lot.
+- Preview browsers without a GPU are only good for correctness, not smoothness.
+- Test phone layouts in a 375 px iframe and compare `scrollWidth` to the viewport width.
+- GitHub needs Pages enabled (Source: GitHub Actions) *before* the first deploy can succeed.

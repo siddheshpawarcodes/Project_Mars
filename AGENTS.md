@@ -1,0 +1,97 @@
+# AGENTS.md — start here
+
+Briefing for any AI coding agent (Claude Code, Codex, Cursor, Copilot, …) or new developer picking up this project.
+Read this file first, then [docs/architecture.md](docs/architecture.md) and [docs/worklog.md](docs/worklog.md).
+
+## What this is
+
+A premium, space-themed marketing site for a software/web-solutions company (placeholder name **Windomaker**).
+A real Mars (NASA/JPL/USGS map) fills the screen and moves between sections while a scroll story, "Launch your
+business" (Ignition → Liftoff → Orbit → Landing → Mission control → Contact), plays out over a nebula with asteroids
+and comets. Palette: black, white, Mars-rust orange, one Sand panel.
+
+- **Live:** https://siddheshpawarcodes.github.io/Project_Mars/
+- **Repo:** https://github.com/siddheshpawarcodes/Project_Mars (must stay **public** for free GitHub Pages)
+- **Deploys:** every push to `main` runs `.github/workflows/deploy.yml` (static export → GitHub Pages).
+
+## Stack
+
+Next.js 15 (App Router) · React 19 · TypeScript (strict) · Three.js 0.160 (plain, no wrapper, lazy-loaded) · zod ·
+plain CSS files next to components (no Tailwind, no CSS Modules). Path alias `@/*` → `./app/*`.
+
+## Commands
+
+```bash
+npm install
+npm run dev          # http://localhost:3000
+npm run typecheck    # tsc --noEmit  (run before every commit)
+npm run build        # normal build (server action for the contact form)
+STATIC_EXPORT=true NEXT_PUBLIC_BASE_PATH=/Project_Mars npm run build   # what GitHub Pages runs → ./out
+```
+
+There are no unit tests. Verify visually in a browser and with `typecheck` + the static build.
+
+## Two build modes (important)
+
+`next.config.mjs` switches on `STATIC_EXPORT=true`:
+
+- **Normal / Vercel:** contact form uses the server action `app/lib/actions.ts` (Resend email).
+- **Static / GitHub Pages:** webpack swaps `app/lib/actions` for `app/lib/actions.static.ts`, which POSTs JSON to
+  `NEXT_PUBLIC_FORM_ENDPOINT` (a form service such as Formspree/Web3Forms; set as repo variable `FORM_ENDPOINT`).
+  Until set, the form says it is not connected yet. `basePath`/`assetPrefix` come from `NEXT_PUBLIC_BASE_PATH`.
+  Route files (`robots.ts`, `sitemap.ts`, `opengraph-image.tsx`) are `force-static` so export works.
+
+Keep both modes working. Anything that needs a server at runtime will break the Pages deploy.
+
+## Where things live
+
+See the tree in [README.md](README.md). The short version:
+
+| To change | Edit |
+|---|---|
+| Any page text, projects, stats | `app/lib/data.ts` (and `app/lib/site.ts` for name/menu) |
+| Section order / where Mars sits per section | `app/lib/sections.ts` + `app/page.tsx` |
+| Colours, fonts, tokens | top of `app/globals.css` |
+| Buttons (orange glass) | `app/ui/components/components.css` |
+| Hero | `app/ui/sections/hero.tsx` + `hero.css` |
+| Chapter layout (text + visual) incl. phone stacking | `app/ui/components/chapter.css` |
+| 3D scene | `app/lib/scene/*` (see architecture doc) |
+
+## Rules that took pain to learn — do not break
+
+1. **Never put `backdrop-filter` or `filter: drop-shadow` on large areas over the live canvas.** It was the main
+   cause of choppy scrolling (felt like 5 fps). The only exception is the small glass buttons.
+2. **Never call `renderer.setSize` unless width/height/pixel-ratio actually changed**, and never let adaptive
+   resolution step *up* again. Both clear the canvas and cause visible flicker, every 2–3 s on phones.
+3. **No `Math.random()` per frame** for motion (launch shake uses smooth sin sums).
+4. **Don't change a material while it is visible.** New shaders are pre-warmed (`renderer.compile`) and the Mars
+   material swap happens under one hidden frame.
+5. **Responsive rules must live in the same stylesheet as the base rule** (or later in the cascade). A phone
+   rule in `globals.css` was silently overridden by `chapter.css` and broke the phone layout.
+6. Text over the bright planet needs a dark local glow (`.hero-copy::before`) plus text-shadow; `--mute` is
+   deliberately bright (.84). Check contrast over Mars when editing copy colours.
+7. Don't leak personal data: commits use the generic identity "Windomaker Dev"; no emails, tokens or local paths
+   in the repo.
+
+## Git and publishing
+
+- Branch `main`; never force-push. Commit messages: short imperative subject, then a body explaining why.
+- Pushing needs the owner's GitHub credentials. **Do not ask for or accept tokens in chat.** The owner types their
+  username and a fine-grained personal access token (Contents: Read and write on this repo; Workflows too only if
+  `.github/workflows/*` changed) into a terminal themselves, then deletes the token on GitHub when finished.
+  A convenient way: open a terminal tab in the project folder running `git -c credential.helper= push origin main`.
+- After pushing, check the Actions run for the head commit is green and the live URL returns 200.
+
+## Verifying work
+
+- Software-rendered browsers (headless/preview panes) run the WebGL scene at ~1–2 fps and take 30 s+ to show
+  Mars. That is the environment, not a bug; wait, then screenshot. Judge smoothness only on a real GPU/phone.
+- Phone layout: preview in a same-origin **375 px wide iframe** rather than a resizing emulation preset (which
+  reports odd `innerWidth`). Check `document.documentElement.scrollWidth` equals the viewport width in every section.
+- A transient `next/font` Google Fonts error can appear in a normal build in some sandboxes; the static build and CI
+  have been fine. Retry before investigating.
+
+## Open items
+
+Tracked in [docs/worklog.md](docs/worklog.md#open-items). Placeholder content: company name, three case studies,
+four statistics, contact recipient. The contact form on Pages is not connected until `FORM_ENDPOINT` is set.
